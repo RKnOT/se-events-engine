@@ -295,7 +295,7 @@ class SE_RPE_Manager_UI extends SE_get_RPE_stat_event_post {
                         <div class="radio-wrap" id="monthly-positions-wrap" style="display:none;">
                             <strong>Monatliche Position (Wochentag aus Startdatum):</strong>
                             <div class="se-row">
-                                <?php for ($position = 1; $position <= 4; $position++): ?>
+                                <?php for ($position = 1; $position <= 5; $position++): ?>
                                     <label>
                                         <input type="checkbox" name="month_positions[]" value="<?php echo $position; ?>"
                                             <?php checked(in_array($position, $month_positions, true)); ?>>
@@ -303,6 +303,7 @@ class SE_RPE_Manager_UI extends SE_get_RPE_stat_event_post {
                                     </label>
                                 <?php endfor; ?>
                             </div>
+                            <small>Der 5. Wochentag wird nur berücksichtigt, wenn er im jeweiligen Monat tatsächlich vorkommt.</small>
                         </div>
                         <div class="button-row">
                             <button class="button button-primary" id="saveRecurrence">
@@ -567,7 +568,7 @@ class SE_RPE_Manager_UI extends SE_get_RPE_stat_event_post {
                 wp_unslash($_POST['month_positions'] ?? [])
             ),
             static function ($position) {
-                return $position >= 1 && $position <= 4;
+                return $position >= 1 && $position <= 5;
             }
         )));
 

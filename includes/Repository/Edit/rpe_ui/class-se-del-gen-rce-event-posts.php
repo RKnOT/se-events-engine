@@ -555,8 +555,8 @@ class SE_Del_Gen_RCE_Event_Posts {
      * =========================
      */
     public static function build_dates($event) {
-        //check events dates 
-        $event = self::normalizeEventDates($event);
+        // Für die Wiederholungsberechnung die ursprünglich gespeicherten
+        // Start- und Enddaten verwenden (nicht auf heute normalisieren).
         $dates = [];
         if (
             empty($event->event_start_date) ||
@@ -643,99 +643,68 @@ class SE_Del_Gen_RCE_Event_Posts {
          * MONTHLY
          */
         elseif ($freq === 'monthly') {
+            global $wpdb;
 
-        global $wpdb;
+            $rrule_table = $wpdb->prefix . 'se_event_recurrences';
 
-        $rrule_table = $wpdb->prefix . 'se_event_recurrences';
-
-        $positions_json = $wpdb->get_var(
-            $wpdb->prepare(
-                "SELECT recurrence_month_positions
-                FROM {$rrule_table}
-                WHERE event_id = %d
-                AND recurrence_type = 'include'
-                ORDER BY recurrence_order ASC, recurrence_set_id ASC
-                LIMIT 1",
-                $event->event_id
-            )
-        );
-
-        $positions = json_decode($positions_json ?: '[]', true);
-
-        if (!is_array($positions)) {
-            $positions = [];
-        }
-
-        $positions = array_values(array_unique(array_filter(
-            array_map('intval', $positions),
-            static function ($position) {
-                return $position >= 1 && $position <= 4;
-            }
-        )));
-
-        // Wochentag des ursprünglichen Startdatums
-        $weekday = (int) $start->format('N');
-
-        error_log('MONTHLY START: ' . $start->format('Y-m-d'));
-        error_log('MONTHLY END: ' . $end->format('Y-m-d'));
-        error_log('MONTHLY WEEKDAY: ' . $weekday);
-        error_log('MONTHLY POSITIONS: ' . print_r($positions, true));
-
-        if (empty($positions)) {
-
-            // Keine Position ausgewählt: bisheriges Verhalten
-            while ($start <= $end) {
-                $dates[] = $start->format('Y-m-d');
-                $start->modify("+{$interval} months");
-            }
-
-        } else {
-
-            // Immer vom ersten Tag des Monats ausgehen
-            $monthCursor = new DateTime(
-                $start->format('Y-m-01')
+            // Monatspositionen aus der tatsächlich vorhandenen Tabellenspalte lesen.
+            $positions_json = $wpdb->get_var(
+                $wpdb->prepare(
+                    "SELECT recurrence_month_positions
+                     FROM {$rrule_table}
+                     WHERE event_id = %d
+                       AND recurrence_type = 'include'
+                     ORDER BY recurrence_order ASC, recurrence_set_id ASC
+                     LIMIT 1",
+                    $event->event_id
+                )
             );
 
-            while ($monthCursor <= $end) {
+            $positions = json_decode($positions_json ?: '[]', true);
+            if (!is_array($positions)) {
+                $positions = [];
+            }
 
-                foreach ($positions as $position) {
-
-                    // Erster Tag des Monats plus Wochenposition
-                    $candidate = clone $monthCursor;
-
-                    $candidate->modify(
-                        '+' . (($position - 1) * 7) . ' days'
-                    );
-
-                    // Auf den Wochentag des Startdatums verschieben
-                    $offset = (
-                        $weekday - (int) $candidate->format('N') + 7
-                    ) % 7;
-
-                    $candidate->modify("+{$offset} days");
-
-                    error_log(
-                        'MONTHLY CANDIDATE: ' .
-                        $candidate->format('Y-m-d')
-                    );
-
-                    // Nur Termine innerhalb des ursprünglichen Zeitraums
-                    if ($candidate >= $start && $candidate <= $end) {
-                        $dates[] = $candidate->format('Y-m-d');
-                    }
+            $positions = array_values(array_unique(array_filter(
+                array_map('intval', $positions),
+                static function ($position) {
+                    return $position >= 1 && $position <= 5;
                 }
+            )));
 
-                $monthCursor->modify("+{$interval} months");
+            // Ohne Auswahl bleibt das bisherige monatliche Verhalten erhalten.
+            if (empty($positions)) {
+                while ($start <= $end) {
+                    $dates[] = $start->format('Y-m-d');
+                    $start->modify("+{$interval} months");
+                }
+            } else {
+                $weekday = (int) $start->format('N'); // 1=Mo ... 7=So
+                $monthCursor = new DateTime($start->format('Y-m-01'));
+
+                while ($monthCursor <= $end) {
+                    foreach ($positions as $position) {
+                        $candidate = clone $monthCursor;
+                        $candidate->modify('+' . (($position - 1) * 7) . ' days');
+
+                        $offset = ($weekday - (int) $candidate->format('N') + 7) % 7;
+                        $candidate->modify("+{$offset} days");
+
+                        // Der 5. Wochentag existiert nicht in jedem Monat.
+                        // Keine Termine in den Folgemonat hinein erzeugen.
+                        if ($candidate->format('Y-m') !== $monthCursor->format('Y-m')) {
+                            continue;
+                        }
+
+                        if ($candidate >= $start && $candidate <= $end) {
+                            $dates[] = $candidate->format('Y-m-d');
+                        }
+                    }
+
+                    $monthCursor->modify("+{$interval} months");
+                }
             }
         }
-    }
-
-
-
-
-
-
-    // Ab hier deine bisherige Datumsberechnung
         // doppelte entfernen
         $dates = array_unique($dates);
         // sortieren
