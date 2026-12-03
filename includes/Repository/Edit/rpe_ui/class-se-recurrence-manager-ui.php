@@ -39,6 +39,32 @@ class SE_RPE_Manager_UI extends SE_get_RPE_stat_event_post {
 
     }
 
+    private function getRecurrenceRule(): array
+    {
+        global $wpdb;
+
+        $table = $wpdb->prefix . 'se_event_recurrences';
+
+        // Die Positionen liegen direkt in recurrence_month_positions.
+        $value = $wpdb->get_var(
+            $wpdb->prepare(
+                "SELECT recurrence_month_positions
+                 FROM {$table}
+                 WHERE event_id = %d
+                   AND recurrence_type = 'include'
+                 ORDER BY recurrence_order ASC, recurrence_set_id ASC
+                 LIMIT 1",
+                $this->event->event_id
+            )
+        );
+
+        $positions = json_decode((string) $value, true);
+
+        return [
+            'month_positions' => is_array($positions) ? $positions : []
+        ];
+    }
+
     private function getExcludeRanges(): array
     {
         if (empty($this->event->exclude_ranges)) {
@@ -75,6 +101,7 @@ class SE_RPE_Manager_UI extends SE_get_RPE_stat_event_post {
                 'interval' => $this->event->recurrence_interval,
                 'recurrence_type' =>$this->event->recurrence_freq,
                 'days' => $this->event->recurrence_byday,
+                'month_positions' => $this->getRecurrenceRule()['month_positions'] ?? [],
                 'exclude_ranges' => $this->getExcludeRanges(),
             ]
         );
@@ -262,6 +289,19 @@ class SE_RPE_Manager_UI extends SE_get_RPE_stat_event_post {
                                 >
                                 Sun
                             </label>
+                            </div>
+                        </div>
+                        <?php $month_positions = array_map('intval', $this->getRecurrenceRule()['month_positions'] ?? []); ?>
+                        <div class="radio-wrap" id="monthly-positions-wrap" style="display:none;">
+                            <strong>Monatliche Position (Wochentag aus Startdatum):</strong>
+                            <div class="se-row">
+                                <?php for ($position = 1; $position <= 4; $position++): ?>
+                                    <label>
+                                        <input type="checkbox" name="month_positions[]" value="<?php echo $position; ?>"
+                                            <?php checked(in_array($position, $month_positions, true)); ?>>
+                                        <?php echo $position; ?>. Wochentag
+                                    </label>
+                                <?php endfor; ?>
                             </div>
                         </div>
                         <div class="button-row">
@@ -514,48 +554,67 @@ class SE_RPE_Manager_UI extends SE_get_RPE_stat_event_post {
         );
         /*
         ==========================
-        RRULE UPDATE
+        MONATLICHE POSITIONEN SPEICHERN
         ==========================
+        Frequenz, Intervall und Wochentage werden bereits in der Event-Tabelle
+        gespeichert. Hier wird nur die zusätzliche Monatsauswahl abgelegt.
         */
-        $rrule_table =
-            $wpdb->prefix . 'se_event_recurrences';
-        // 🔹 bestehende RRULE laden
-        $rrule_row = $wpdb->get_row(
+        $rrule_table = $wpdb->prefix . 'se_event_recurrences';
+
+        $month_positions = array_values(array_unique(array_filter(
+            array_map(
+                'intval',
+                wp_unslash($_POST['month_positions'] ?? [])
+            ),
+            static function ($position) {
+                return $position >= 1 && $position <= 4;
+            }
+        )));
+
+        sort($month_positions);
+
+        $recurrence_data = [
+            'recurrence_month_positions' => wp_json_encode($month_positions)
+        ];
+
+        $include_count = (int) $wpdb->get_var(
             $wpdb->prepare(
-                "
-                SELECT *
-                FROM {$rrule_table}
-                WHERE event_id = %d
-                ",
+                "SELECT COUNT(*)
+                 FROM {$rrule_table}
+                 WHERE event_id = %d
+                   AND recurrence_type = 'include'",
                 $event_id
             )
         );
-        $rrule = [];
-        // 🔹 vorhandene RRULE dekodieren
-        if ($rrule_row && !empty($rrule_row->rrule)) {
-            $rrule = json_decode(
-                $rrule_row->rrule,
-                true
+
+        if ($include_count > 0) {
+            $recurrence_result = $wpdb->update(
+                $rrule_table,
+                $recurrence_data,
+                [
+                    'event_id' => $event_id,
+                    'recurrence_type' => 'include'
+                ],
+                ['%s'],
+                ['%d', '%s']
+            );
+        } else {
+            $recurrence_data['event_id'] = $event_id;
+            $recurrence_data['recurrence_type'] = 'include';
+
+            $recurrence_result = $wpdb->insert(
+                $rrule_table,
+                $recurrence_data,
+                ['%s', '%d', '%s']
             );
         }
-        // 🔹 neue Werte übernehmen
-        $rrule['freq'] =
-            sanitize_text_field(
-                $_POST['recurrence_type']
-            );
-        $rrule['interval'] =
-            intval($_POST['interval']);
-        $rrule['days'] =
-            array_map(
-                'intval',
-                $_POST['days'] ?? []
-            );   
-            // 🔹 speichern
-        $wpdb->update(
-            $rrule_table,
-            ['rrule' => json_encode($rrule)],
-            ['event_id' => $event_id]
-        );
+
+        if ($recurrence_result === false) {
+            wp_send_json_error([
+                'message' => 'Monatliche Positionen konnten nicht gespeichert werden: ' . $wpdb->last_error
+            ]);
+        }
+
         /*
         ==========================
         FEHLER

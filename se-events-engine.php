@@ -2,11 +2,12 @@
 /**
  * Plugin Name: SE Events Engine from RKnOT
  * Description: SE Event Manager developed by RKnOT
- * Version: 3.4.0
+ * Version: 3.4.1
  * Author: RKnOT
  * Copyright(C) 2026, RKnOT 
  * 
- * version 3.4,0    -> event ki feld mit edit hinzugefügt
+ * version 3.4.1    -> rce monat einzelen Tage hinzugefügt
+ * version 3.4.0    -> event ki feld mit edit hinzugefügt
  * version 3.2.9    -> 2026_10_28 Änderung bei Umstellung auf PHP 8.5.12 in se_event_add.php
  * version 3.2.8    -> 2026_08_20 Vereinheitlichung der globalen Variablen und Vereinfachungen
  * version 3.2.7    -> 2026_08_19 Vereinheitlichung der globalen Variablen

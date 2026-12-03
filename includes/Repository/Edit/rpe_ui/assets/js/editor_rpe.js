@@ -181,7 +181,11 @@ jQuery(function($){
                     return $(this).val();
                 })
                 .get()
-                .join(',')
+                .join(','),
+            month_positions: $('input[name="month_positions[]"]:checked')
+                .map(function(){ return parseInt($(this).val(), 10); })
+                .get()
+                .sort()
         };
         // =====================================
         // 🔹 DB Werte
@@ -196,7 +200,8 @@ jQuery(function($){
             end_time: SE_REC_UI.end_time,
             interval: SE_REC_UI.interval,
             recurrence_type: SE_REC_UI.recurrence_type,
-            days: SE_REC_UI.days
+            days: SE_REC_UI.days,
+            month_positions: (SE_REC_UI.month_positions || []).map(Number).sort()
         };
         /*
             log('test db- parameter');
@@ -254,6 +259,11 @@ jQuery(function($){
             if ( originalPayload['days'] !== currentPayload['days']){
                  changed = true;
             }
+        }
+        if (currentPayload.recurrence_type === 'monthly' ||
+            originalPayload.recurrence_type === 'monthly') {
+            if (JSON.stringify(currentPayload.month_positions) !==
+                JSON.stringify(originalPayload.month_positions)) changed = true;
         }
 
         //Ferien daten vergleich db <-> ui
@@ -320,7 +330,8 @@ jQuery(function($){
             end_time: currentPayload.end_time,
             interval: currentPayload.interval,
             recurrence_type: currentPayload.recurrence_type,
-            days: currentPayload.days.split(','),
+            days: currentPayload.days ? currentPayload.days.split(',') : [],
+            month_positions: currentPayload.month_positions,
             exclude_ranges: exclude_ranges,
             event_post_data: JSON.stringify(eventPostData)
         };
@@ -408,19 +419,13 @@ jQuery(function($){
 
     }
 
-    function toggleWeeklyDays() { 
-        const type =
-            $('input[name="recurrence_type"]:checked').val();
-        if(type === 'weekly') {
-            $('#weekly-days-wrap').show();
-        } else {
-            $('#weekly-days-wrap').hide();
-        }
+    function toggleRecurrenceOptions() {
+        const type = $('input[name="recurrence_type"]:checked').val();
+        $('#weekly-days-wrap').toggle(type === 'weekly');
+        $('#monthly-positions-wrap').toggle(type === 'monthly');
     }
-    toggleWeeklyDays();
-
-    $('input[name="recurrence_type"]')
-    .on('change', toggleWeeklyDays);
+    toggleRecurrenceOptions();
+    $('input[name="recurrence_type"]').on('change', toggleRecurrenceOptions);
 
     function renderGeneratedEvents(data){
         let html = '';

@@ -94,6 +94,7 @@ class SE_Recurrence_UI_Plugin {
                 'interval' => $rrule['interval'] ?? 1,
                 'recurrence_type' => $event->recurrence_freq, // nicht von $rrule!!
                 'days' => $event->recurrence_byday, // nicht von $rrule!!
+                'month_positions' => $rrule['month_positions'] ?? [],
                 'exclude_ranges' => $exclude_ranges
             ]
         );
