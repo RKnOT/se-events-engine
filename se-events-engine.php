@@ -37,6 +37,14 @@ if (!defined('USERS_TABLE')) {
     define('USERS_TABLE', $wpdb->prefix . 'users');
 }
 
+
+// Init DB modifications
+require_once plugin_dir_path(__FILE__) . 'includes/Repository\DB_INIT\mod_wp_se_event_recurrences_db.php';
+
+
+
+
+
 require_once SE_EVENTS_PATH . 'includes/Core/Engine.php';
 require_once SE_EVENTS_PATH . 'debug/stats.php';
 
