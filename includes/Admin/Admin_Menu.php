@@ -108,21 +108,59 @@ class SE_Events_Admin_Menu {
         
     }
     /* =========================*/
-    public function events_table_page() : void {
-        $EventListTable = new SE_Events_List_Table();
-        if( $EventListTable) {         
-            $EventListTable->prepare_items();
-            echo '<h1 class="wp-heading-inline">Veranstaltungen</h1>';
-            echo '<hr class="wp-header-end">';
-            $EventListTable->views();
-            echo '<form method="get">';
-            echo '<input type="hidden" name="page" value="' . esc_attr($_REQUEST['page']) . '" />';
-            $EventListTable->search_box('Veranstaltungen suchen', 'event');
-            $EventListTable->display();
-            echo '</form>';
+  public function events_table_page(): void {
+
+    // ---------------------------------
+    // SE Event Editor aufrufen
+    // ---------------------------------
+    if (($_GET['event_action'] ?? '') === 'edit') {
+
+        if (
+            !isset($GLOBALS['se_event_editor']) ||
+            !($GLOBALS['se_event_editor'] instanceof SE_Event_Editor)
+        ) {
+            wp_die('SE Event Editor wurde nicht initialisiert.');
         }
-          
+
+        $GLOBALS['se_event_editor']->render_admin_page();
+
+        return;
     }
+
+    // ---------------------------------
+    // Normale Veranstaltungsliste
+    // ---------------------------------
+    $EventListTable = new SE_Events_List_Table();
+
+    if ($EventListTable) {
+
+        $EventListTable->prepare_items();
+
+        echo '<div class="wrap">';
+
+        echo '<h1 class="wp-heading-inline">Veranstaltungen</h1>';
+
+        echo '<hr class="wp-header-end">';
+
+        $EventListTable->views();
+
+        echo '<form method="get">';
+
+        echo '<input type="hidden" name="page" value="' .
+            esc_attr($_REQUEST['page'] ?? 'se-events') . '" />';
+
+        $EventListTable->search_box(
+            'Veranstaltungen suchen',
+            'event'
+        );
+
+        $EventListTable->display();
+
+        echo '</form>';
+
+        echo '</div>';
+    }
+}
             
     public function render_add_event_page() {
                     ?>

@@ -74,11 +74,7 @@ class SE_Del_Gen_RCE_Event_Posts {
 
 
     }
-    public static function regenerate_series(
-        $parent_event_id,
-        $stat = '--',
-        $event_post_data = []
-    ) {
+    public static function regenerate_series($parent_event_id, $stat = '--', $event_post_data = [])  {
 
         global $wpdb;
         $table = SE_EVENTS_TABLE;

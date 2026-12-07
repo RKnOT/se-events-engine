@@ -63,9 +63,10 @@ class Event_Factory {
             'event_timezone' => get_option('timezone_string') ?: 'UTC',
             'event_date_created' => $post['post_date'],
             'event_date_modified' => $post['post_modified'],
-            'recurrence' => $data['recurrence'] ?? 0,
-            'recurrence_freq' => 'daily',
-            'event_type' => 'se'
+            'recurrence'          => $data['recurrence'] ?? 0,
+            'recurrence_freq'     => $data['recurrence_freq'] ?? 'daily',
+            'recurrence_interval' => $data['recurrence_interval'] ?? 1,
+            'event_type'          => $data['event_type'] ?? 'se'
         ]);
 
         $event_id = $wpdb->insert_id;
@@ -344,55 +345,45 @@ class Event_Factory {
     }
 
     public static function create_parent($data) {
-        global $wpdb;
-        // =====================================================
-        // 🔹 Standardwerte
-        // =====================================================
-        $data['recurrence'] = 1;
-        // 🔥 Parent Typ
-        $data['event_type'] = 'rpe';
-        // =====================================================
-        // 🔹 Tägliche RRULE erzeugen
-        // =====================================================
-        $rrule = [
-            'freq' => 'daily',
-            'interval' => 1,
-        ];
-        // =====================================================
-        // 🔹 Parent erzeugen
-        // =====================================================
 
+        // Parent-Typ festlegen
+        $data['recurrence'] = 1;
+        $data['event_type'] = 'rpe';
+
+        // Wiederholungsdaten übernehmen
+        $rrule = $data['rrule'] ?? [];
+
+        if (is_string($rrule)) {
+            $rrule = json_decode($rrule, true);
+        }
+
+        if (!is_array($rrule)) {
+            return false;
+        }
+
+        // Standardwerte
+        $rrule = wp_parse_args($rrule, [
+            'freq'     => 'daily',
+            'count'    => 1,
+            'interval' => 1,
+        ]);
+
+        // Grunddaten für se_events
+        $data['recurrence_freq'] = sanitize_text_field($rrule['freq']);
+        $data['recurrence_interval'] = max(
+            1,
+            absint($rrule['interval'])
+        );
+
+        // Keine RRULE mehr an create() übergeben
+        unset($data['rrule']);
+
+        // Parent erzeugen
         $result = self::create($data);
 
         if (!$result) {
             return false;
         }
-
-        // =====================================================
-        // 🔹 Parent Event aktualisieren
-        // =====================================================
-
-        $wpdb->update(
-            SE_EVENTS_TABLE,
-            [
-                'recurrence' => 1,
-                'event_type' => 'rpe',
-            ],
-            [
-                'event_id' => $result['event_id']
-            ]
-        );
-
-        // =====================================================
-        // 🔹 RRULE speichern
-        // =====================================================
-        $wpdb->insert(
-            $wpdb->prefix . 'se_event_recurrences',
-            [
-                'event_id' => $result['event_id'],
-                'rrule' => wp_json_encode($rrule),
-            ]
-        );
 
         return $result;
     }
@@ -439,7 +430,8 @@ class Event_Factory {
             'event_date_modified' => $post['post_modified'],
             'recurrence' => 1,
             'recurrence_id' => null,
-            'recurrence_freq' => 'daily',
+            'recurrence_freq' => sanitize_text_field($rrule['freq'] ?? 'daily'),
+            'recurrence_interval' => max(1, absint($rrule['interval'] ?? 1)),
             'event_type' => 'rpe'
         ]);
         if ($insert === false) {
@@ -447,11 +439,7 @@ class Event_Factory {
             return false;
         }
         $parent_id = $wpdb->insert_id;
-        // RRULE speichern
-        $wpdb->insert($wpdb->prefix.'se_event_recurrences', [
-            'event_id' => $parent_id,
-            'rrule' => json_encode($rrule)
-        ]);
+    
        
         
         $edit_url = add_query_arg([

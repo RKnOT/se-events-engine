@@ -16,13 +16,13 @@ class SE_Event_Editor extends SE_GET_EVENT_TYP{
 
     public function __construct() {
         // 🔥 Hooks IMMER registrieren
-        add_action('admin_init', [$this,'maybe_load_editor']);
+        
         add_action('admin_post_se_save_event', [$this,'save_event']);
         add_filter('update_footer', '__return_empty_string', 11);
         add_filter('admin_footer_text', '__return_empty_string');
 
-        add_action('admin_enqueue_scripts', [$this,'enqueue_editor_scripts']);
-        add_action('wp_ajax_se_save_recurrence', [$this, '']);
+        add_action('admin_enqueue_scripts', [$this, 'enqueue_editor_scripts']);
+        add_action('wp_ajax_se_save_recurrence', [$this, 'ajax_save_recurrence']);
 
       
         $this->post_id  = intval($_GET['post_id'] ?? 0);
@@ -59,15 +59,66 @@ class SE_Event_Editor extends SE_GET_EVENT_TYP{
        NEU: Editor Scripts laden
        ============================== */
 
-    public function enqueue_editor_scripts(){
+    public function enqueue_editor_scripts($hook_suffix) {
 
+        // Assets ausschließlich auf der SE-Editor-Seite laden.
+        if (($_GET['page'] ?? '') !== 'se-events'
+            || ($_GET['event_action'] ?? '') !== 'edit') {
+            return;
+        }
+
+        // Meta-Box-System und Taxonomie-/Listenfunktionen.
+        // Der eigene Editor speichert über admin-post.php und benötigt
+        // deshalb das WordPress-Autosave-Skript nicht.
         wp_enqueue_script('postbox');
-        wp_enqueue_script('autosave');
-
-        /* notwendig für Taxonomie UI */
         wp_enqueue_script('post');
         wp_enqueue_script('wp-lists');
+    }
 
+    /**
+     * Callback der regulären WordPress-Admin-Seite.
+     *
+     * Diese Methode muss als Callback bei der bestehenden
+     * add_menu_page()/add_submenu_page()-Registrierung für page=se-events
+     * eingetragen werden. WordPress lädt Header und Footer selbst.
+     */
+    public function render_admin_page() {
+
+        if (!current_user_can('edit_posts')) {
+            wp_die('Du hast keine Berechtigung, diese Seite aufzurufen.');
+        }
+
+        $event_action = sanitize_key(wp_unslash($_GET['event_action'] ?? ''));
+
+        if ($event_action !== 'edit') {
+            echo '<div class="wrap"><h1>SE Events</h1>';
+            echo '<p>Bitte wähle ein Event aus der Veranstaltungsliste.</p></div>';
+            return;
+        }
+
+        // IDs aus der aktuellen URL übernehmen.
+        $this->post_id  = absint($_GET['post_id'] ?? 0);
+        $this->event_id = absint($_GET['event_id'] ?? 0);
+
+        // Event laden. Bei event_id wird die zugehörige post_id ermittelt.
+        if (!$this->load_event()) {
+            wp_die('Das SE Event konnte nicht geladen werden.');
+        }
+
+        $this->get_event_type();
+
+        // WordPress erwartet im globalen $post ein WP_Post-Objekt.
+        $wp_post = get_post($this->post_id);
+        if (!$wp_post) {
+            wp_die('Der zugehörige WordPress-Beitrag wurde nicht gefunden.');
+        }
+
+        $GLOBALS['post'] = $wp_post;
+        setup_postdata($wp_post);
+
+        $this->render_page();
+
+        wp_reset_postdata();
     }
     public function ajax_get_rooms(){
         check_ajax_referer('se_rooms_nonce', 'nonce');
@@ -122,100 +173,10 @@ class SE_Event_Editor extends SE_GET_EVENT_TYP{
         <?php
     }
 
-    /**
-     * Prüft ob Editor aufgerufen werden soll
-     */
-    public function maybe_load_editor(){
-
-        if (defined('DOING_AJAX') && DOING_AJAX) {
-            return;
-        }
-
-        if(!is_admin())
-            return;
-        if(!isset($_GET['page']) || $_GET['page'] !== 'se-events')
-            return;
-        if(($_REQUEST['event_action'] ?? '') !== 'edit')
-            return;
-        global $post, $typenow, $title;
-        if(!$this->post_id)
-            return;
-        $GLOBALS['post'] = $this->post_id;
-        $typenow = 'se_event';
-        $title   = 'SE Event Editor';
-       
+    
+   
 
 
-        //require_once ABSPATH.'wp-admin/includes/screen.php';
-        //$screen = convert_to_screen('se_event');
-        //set_current_screen($screen);
-        //$screen = get_current_screen();
-        //if ($screen) {
-        //    $screen->show_screen_options = false;
-        //}
-        require_once ABSPATH.'wp-admin/admin-header.php';
-        $this->render_page();
-        require_once ABSPATH.'wp-admin/admin-footer.php';
-        exit;
-    }
-    #	Time	Memory	Function
-    /**
-     * Event laden
-     */
-    /*
-    public function load_event(){
-        global $wpdb;
-        $post_id  = intval($_GET['post_id'] ?? 0);
-        $event_id = intval($_GET['event_id'] ?? 0);
-        if($event_id){
-            $this->event = $wpdb->get_row(
-                $wpdb->prepare(
-                    "SELECT * FROM {$this->table} WHERE event_id=%d",
-                    $event_id
-                )
-            );
-            if( $this->event) {
-                $post_id = $this->event->post_id;
-                $this->post = $wpdb->get_row(
-                    $wpdb->prepare(
-                        "SELECT * FROM {$this->table_post} WHERE ID=%d",
-                        $post_id 
-                    )
-                );
-                #echo $this->post_id . ' | ' . $this->event_id;        
-                #var_dump($this->event);
-                if($this->post) {
-                    $this->post_id = $this->event->post_id;
-                    $this->event_id = $this->event->event_id;
-                }
-            }
-            return;
-        }
-        if($post_id){        
-            $this->event = $wpdb->get_row(
-                $wpdb->prepare(
-                    "SELECT * FROM {$this->table} WHERE post_id=%d",
-                    $post_id
-                )
-            );  
-            
-            $this->post = $wpdb->get_row(
-                $wpdb->prepare(
-                    "SELECT * FROM {$this->table_post} WHERE ID=%d",
-                     $post_id 
-                )
-            );
-            #echo $this->post_id . ' | ' . $this->event_id;        
-            #var_dump($this->event);
-            if($this->event) {
-
-                $this->post_id = $this->event->post_id;
-                $this->event_id = $this->event->event_id;
-            }
-            return;
-        }  
-    }
-*/
     /**
      * Screen rendern
      */
@@ -326,8 +287,7 @@ class SE_Event_Editor extends SE_GET_EVENT_TYP{
         </form>
         </div>
         <?php
-        // save boxen position im BE
-        require_once ABSPATH.'wp-admin/admin-footer.php';
+        // WordPress rendert den Admin-Footer nach Rückkehr aus dem Callback.
         ?>
         <script>
             jQuery(function($){
@@ -1046,7 +1006,7 @@ class SE_Event_Editor extends SE_GET_EVENT_TYP{
     }
 }
 
-new SE_Event_Editor();
+$GLOBALS['se_event_editor'] = new SE_Event_Editor();
 
 class SE_GET_EVENT_TYP {
      protected $table ; 
@@ -1258,3 +1218,5 @@ class SE_get_stat_even_post {
         $this->post = $ev_post->get_post();
     }
 }
+
+$GLOBALS['se_event_editor'] = new SE_Event_Editor();

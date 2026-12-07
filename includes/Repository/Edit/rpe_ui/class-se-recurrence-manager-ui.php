@@ -23,7 +23,13 @@ if (!defined('ABSPATH')) exit;
 
 
 class SE_RPE_Manager_UI extends SE_get_RPE_stat_event_post {
-    protected $event;
+
+       /**
+     * Event-ID des zu bearbeitenden Events.
+     *
+     * @var int
+     */
+    protected int $event_id = 0;
     public function __construct($post_id) {
 
 
