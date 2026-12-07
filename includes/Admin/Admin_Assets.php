@@ -2,14 +2,14 @@
 defined('ABSPATH') || exit;
 //----- init FE short cuts
 require_once SE_EVENTS_PATH .  'FE/get_events.php';      
-
-wp_enqueue_style(
-            'se-rec-ui-style',
-            SE_EVENTS_URL . 'FE/assets/css/fe.css',
-            [],
-            '1.1'
-        );
-
+add_action('admin_enqueue_scripts', function() {
+    wp_enqueue_style(
+                'se-rec-ui-style',
+                SE_EVENTS_URL . 'FE/assets/css/fe.css',
+                [],
+                '1.1'
+            );
+ });
 
 
 //---- int rpc UI and management 

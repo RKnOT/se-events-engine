@@ -12,13 +12,14 @@ if (!defined('ABSPATH')) exit;
 
         wp_send_json_success();
     }
-
-wp_enqueue_style(
-            'se-rpe-ui-style',
-            SE_EVENTS_URL . 'includes/Repository/Edit/rpe_ui/assets/css/style_rpe.css',
-            [],
-            '1.1'
-        );
+    add_action('admin_enqueue_scripts', function() {
+        wp_enqueue_style(
+                    'se-rpe-ui-style',
+                    SE_EVENTS_URL . 'includes/Repository/Edit/rpe_ui/assets/css/style_rpe.css',
+                    [],
+                    '1.1'
+                );
+    });
 
 
 class SE_RPE_Manager_UI extends SE_get_RPE_stat_event_post {

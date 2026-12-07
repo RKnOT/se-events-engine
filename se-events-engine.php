@@ -39,7 +39,7 @@ if (!defined('USERS_TABLE')) {
 
 
 // Init DB modifications
-require_once plugin_dir_path(__FILE__) . 'includes/Repository\DB_INIT\mod_wp_se_event_recurrences_db.php';
+//require_once SE_EVENTS_PATH . 'includes/Repository/DB_INIT/mod_wp_se_event_recurrences_db.php';
 
 
 
