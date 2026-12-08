@@ -6,6 +6,7 @@
  * Author: RKnOT
  * Copyright(C) 2026, RKnOT 
  * 
+ * version 3.4.2    -> INIT DB mit recurrence_month_positions feld added
  * version 3.4.1    -> rce monat einzelen Tage hinzugefügt
  * version 3.4.0    -> event ki feld mit edit hinzugefügt
  * version 3.2.9    -> 2026_10_28 Änderung bei Umstellung auf PHP 8.5.12 in se_event_add.php
